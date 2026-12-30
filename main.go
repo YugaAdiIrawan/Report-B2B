@@ -86,6 +86,9 @@ func main() {
 	app.scheduler.Start()
 	defer app.scheduler.Stop()
 
+	app.bcaScheduler.Start()
+	defer app.bcaScheduler.Stop()
+
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 
@@ -115,8 +118,9 @@ func main() {
 }
 
 type application struct {
-	router    *gin.Engine
-	scheduler *schaduler.AutoUWScheduler
+	router       *gin.Engine
+	scheduler    *schaduler.AutoUWScheduler
+	bcaScheduler *schaduler.BCAScheduler
 }
 
 func buildApp(db *sql.DB, cfg *config.Config) (*application, error) {
@@ -177,8 +181,20 @@ func buildApp(db *sql.DB, cfg *config.Config) (*application, error) {
 	}
 	schaduler.NewAdminSchedulerHandler(router, scheduler, authCfg)
 
+	bcaScheduler, err := schaduler.NewBCAScheduler(reportUC, report.BCASchedulerConfig{
+		Recipients: cfg.AutoUWReport.Recipients,
+		CCList:     cfg.AutoUWReport.CCList,
+		Timezone:   "Asia/Jakarta",
+		RunHour:    3,
+		RunMinute:  0,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("build app: init bca scheduler: %w", err)
+	}
+
 	return &application{
-		router:    router,
-		scheduler: scheduler,
+		router:       router,
+		scheduler:    scheduler,
+		bcaScheduler: bcaScheduler,
 	}, nil
 }

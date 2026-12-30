@@ -87,10 +87,11 @@ type AutoUWReport struct {
 }
 
 type SendReportEmailRequest struct {
-	To         []string
-	Subject    string
-	HTMLBody   string
-	Attachment EmailAttachment
+	RequestIDPrefix string
+	To              []string
+	Subject         string
+	HTMLBody        string
+	Attachment      EmailAttachment
 }
 
 type EmailAttachment struct {

@@ -133,3 +133,99 @@ func generateReportWithRetry(ctx context.Context, ux *reportUsecase, filter repo
 	return nil, "", fmt.Errorf("report_usecase: generate report: failed after %d attempts: %w", generateReportMaxRetry, lastErr)
 
 }
+
+func (uc *reportUsecase) GenerateBCAReport(ctx context.Context, filter report2.BCAReportFilter) ([]byte, string, error) {
+	data, err := uc.reportRepo.FetchBCAReportData(ctx, filter)
+	if err != nil {
+		return nil, "", fmt.Errorf("report_usecase: fetch bca report data: %w", err)
+	}
+
+	excelBytes, err := helpers.GenerateBCAReportExcelHTML(data, filter.StartDate, filter.EndDate)
+	if err != nil {
+		return nil, "", fmt.Errorf("report_usecase: generate bca excel: %w", err)
+	}
+
+	fileName := fmt.Sprintf("BCA_Report_Production_%s_%s.xls", filter.StartDate.Format("2006-01-02"), filter.EndDate.Format("2006-01-02"))
+	return excelBytes, fileName, nil
+}
+
+func (uc *reportUsecase) SendBCAReport(ctx context.Context, filter report2.BCAReportFilter, periodLabel string, recipients []string) error {
+	excelBytes, filename, err := generateBCAReportWithRetry(ctx, uc, filter)
+	if err != nil {
+		return fmt.Errorf("report_usecase: send bca %s: generate report: %w", periodLabel, err)
+	}
+
+	subject := fmt.Sprintf(
+		"[BCA] %s Report Production - %s s/d %s",
+		periodLabel,
+		filter.StartDate.Format("02 January 2006"),
+		filter.EndDate.Format("02 January 2006"),
+	)
+
+	htmlBody := fmt.Sprintf(`
+<html>
+<body style="font-family: Arial, sans-serif; color: #333;">
+  <h3 style="color: #1F4E79;">BCA Report Production (%s)</h3>
+  <p>Terlampir adalah <strong>BCA Report Production (%s)</strong> untuk periode <strong>%s s/d %s</strong>.</p>
+  <p>File Excel terlampir berisi data produksi BCA pada periode tersebut.</p>
+  <br/>
+  <p style="color: #888; font-size: 10px;">Email ini dikirim otomatis oleh sistem. Mohon tidak membalas email ini.</p>
+</body>
+</html>`,
+		periodLabel,
+		periodLabel,
+		filter.StartDate.Format("02 January 2006"),
+		filter.EndDate.Format("02 January 2006"),
+	)
+
+	emailReq := report2.SendReportEmailRequest{
+		RequestIDPrefix: "bca-report",
+		To:              recipients,
+		Subject:         subject,
+		HTMLBody:        htmlBody,
+		Attachment: report2.EmailAttachment{
+			Filename:    filename,
+			ContentType: "application/vnd.ms-excel",
+			Data:        excelBytes,
+		},
+	}
+
+	if err := uc.emailService.SendReportEmail(ctx, emailReq); err != nil {
+		return fmt.Errorf("report_usecase: send bca %s: send email: %w", periodLabel, err)
+	}
+
+	return nil
+}
+
+func generateBCAReportWithRetry(ctx context.Context, uc *reportUsecase, filter report2.BCAReportFilter) ([]byte, string, error) {
+	var lastErr error
+	var excelBytes []byte
+	var fileName string
+
+	wait := generateReportInitialWait
+	for attempt := 1; attempt <= generateReportMaxRetry; attempt++ {
+		excelBytes, fileName, lastErr = uc.GenerateBCAReport(ctx, filter)
+		if lastErr == nil {
+			if attempt > 1 {
+				log.Info().Int("attempt", attempt).Msg("report_usecase: generate bca report succeeded after retry")
+			}
+			return excelBytes, fileName, nil
+		}
+		log.Warn().Err(lastErr).Int("attempt", attempt).Int("max_retry", generateReportMaxRetry).Msg("report_usecase: generate bca report failed, will retry")
+
+		if attempt == generateReportMaxRetry {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, "", fmt.Errorf("report_usecase: generate bca report: context canceled during retry: %w", ctx.Err())
+		case <-time.After(wait):
+		}
+
+		wait *= 2
+		if wait > generateReportMaxWait {
+			wait = generateReportMaxWait
+		}
+	}
+	return nil, "", fmt.Errorf("report_usecase: generate bca report: failed after %d attempts: %w", generateReportMaxRetry, lastErr)
+}

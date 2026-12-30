@@ -8,6 +8,7 @@ import (
 
 type ReportRepository interface {
 	FetchReportData(ctx context.Context, filter report.ReportFilter) ([]report.AutoUWReport, error)
+	FetchBCAReportData(ctx context.Context, filter report.BCAReportFilter) ([]report.BCAReport, error)
 }
 
 type AutomailReportLogRepository interface {

@@ -46,7 +46,11 @@ func NewComoEmailService(cfg report.ComoConfig, logRepo report2.AutomailReportLo
 }
 
 func (s *comoEmailService) SendReportEmail(ctx context.Context, req report.SendReportEmailRequest) error {
-	requestID := fmt.Sprintf("auto-uw-report-%d", time.Now().UnixMilli())
+	prefix := req.RequestIDPrefix
+	if prefix == "" {
+		prefix = "auto-uw-report"
+	}
+	requestID := fmt.Sprintf("%s-%d", prefix, time.Now().UnixMilli())
 	sentAt := time.Now()
 	toStr := joinsEmails(req.To)
 

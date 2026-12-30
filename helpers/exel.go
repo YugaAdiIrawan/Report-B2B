@@ -161,3 +161,157 @@ func GenerateAutoUWExcelHTML(data []report.AutoUWReport, reportDate time.Time) (
 
 	return buf.Bytes(), nil
 }
+
+var bcaHeaders = []string{
+	"No.",
+	"SPAJ / Cover Note No",
+	"BCA No Reff",
+	"No Certificate",
+	"Participant Name",
+	"#Holder Name",
+	"Birth Date",
+	"Age",
+	"Type Medis",
+	"Order Date",
+	"CN Start Date",
+	"CN Expired Date",
+	"Effective Date",
+	"Policy Release",
+	"Mature Date",
+	"Status Polis",
+	"Sum Insured",
+	"Term",
+	"Standard Premium ( premi gross )",
+	"Premium ( total premi yg di byr nasabah )",
+	"Extra Premium",
+	"Total Premium",
+	"Discount Premium ( Amount )",
+	"Discount Program ( Amount )",
+	"Discount (ACI)",
+	"Discount (Partner)",
+	"Diskon Program",
+	"Komisi",
+	"PPN",
+	"Net Premi",
+	"Status Paid",
+	"Paid Date",
+	"Kode Cabang",
+	"Cabang",
+	"Campaign",
+}
+
+func GenerateBCAReportExcelHTML(data []report.BCAReport, startDate, endDate time.Time) ([]byte, error) {
+	var buf bytes.Buffer
+
+	title := fmt.Sprintf("BCA Report Production (%s s/d %s)", startDate.Format("02 January 2006"), endDate.Format("02 January 2006"))
+
+	buf.Write([]byte{0xEF, 0xBB, 0xBF})
+	buf.WriteString(`<?xml version="1.0" encoding="UTF-8"?>`)
+	buf.WriteString("\n")
+	buf.WriteString(`<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">`)
+	buf.WriteString("\n")
+	buf.WriteString(`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/1999/xhtml">`)
+	buf.WriteString("\n<head>")
+	buf.WriteString(`<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>`)
+	buf.WriteString("\n<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets>")
+	buf.WriteString("<x:ExcelWorksheet><x:Name>BCA Report Production</x:Name>")
+	buf.WriteString("<x:WorksheetOptions><x:FreezePanes/><x:FrozenNoSplit/>")
+	buf.WriteString("<x:SplitHorizontal>2</x:SplitHorizontal>")
+	buf.WriteString("<x:TopRowBottomPane>2</x:TopRowBottomPane>")
+	buf.WriteString("</x:WorksheetOptions></x:ExcelWorksheet>")
+	buf.WriteString("</x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->")
+	buf.WriteString(`
+<style>
+  body { font-family: Calibri, Arial, sans-serif; font-size: 11pt; }
+  table { border-collapse: collapse; width: 100%; }
+  .title-row td {
+    font-size: 13pt;
+    font-weight: bold;
+    color: #1F4E79;
+    text-align: center;
+    vertical-align: middle;
+    padding: 6px 4px;
+  }
+  .header-row th {
+    background-color: #1F4E79;
+    color: #FFFFFF;
+    font-weight: bold;
+    font-size: 10pt;
+    text-align: center;
+    vertical-align: middle;
+    border: 1px solid #FFFFFF;
+    padding: 5px 8px;
+    white-space: nowrap;
+  }
+  .data-row td {
+    vertical-align: middle;
+    border: 1px solid #D9D9D9;
+    padding: 4px 8px;
+    font-size: 10pt;
+    white-space: nowrap;
+  }
+  .data-row:nth-child(even) td {
+    background-color: #F2F7FC;
+  }
+</style>
+</head>
+<body>
+`)
+
+	buf.WriteString("<table>")
+	buf.WriteString(fmt.Sprintf(`<tr class="title-row"><td colspan="%d">%s</td></tr>`+"\n", len(bcaHeaders), html.EscapeString(title)))
+
+	buf.WriteString(`<tr class="header-row">`)
+	for _, h := range bcaHeaders {
+		buf.WriteString(fmt.Sprintf(`<th>%s</th>`, html.EscapeString(h)))
+	}
+	buf.WriteString("</tr>\n")
+
+	for _, item := range data {
+		values := []string{
+			item.LeadID,
+			item.SPAJCoverNoteNo,
+			item.BCANoReff,
+			item.NoCertificate,
+			item.ParticipantName,
+			item.HolderName,
+			item.BirthDate,
+			item.Age,
+			item.TypeMedis,
+			item.OrderDate,
+			item.CNStartDate,
+			item.CNExpiredDate,
+			item.EffectiveDate,
+			item.PolicyRelease,
+			item.MatureDate,
+			item.StatusPolis,
+			item.SumInsured,
+			item.Term,
+			item.StandardPremium,
+			item.Premium,
+			item.ExtraPremium,
+			item.TotalPremium,
+			item.DiscountPremium,
+			item.DiscountProgram,
+			item.DiscountACI,
+			item.DiscountPartner,
+			item.DiskonProgram,
+			item.Komisi,
+			item.PPN,
+			item.NetPremi,
+			item.StatusPaid,
+			item.PaidDate,
+			item.KodeCabang,
+			item.Cabang,
+			item.Campaign,
+		}
+		buf.WriteString(`<tr class="data-row">`)
+		for _, v := range values {
+			buf.WriteString(fmt.Sprintf(`<td>%s</td>`, html.EscapeString(v)))
+		}
+		buf.WriteString("</tr>\n")
+	}
+
+	buf.WriteString("</table>\n</body>\n</html>")
+	return buf.Bytes(), nil
+}
